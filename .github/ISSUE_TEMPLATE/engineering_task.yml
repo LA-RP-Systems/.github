@@ -1,0 +1,32 @@
+name: Engineering Task
+description: Define a scoped implementation, refactor, or infrastructure task with clear verification criteria.
+labels: ["engineering"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What problem does this task solve and why now?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope & non-goals
+      description: List what is in scope and explicitly note what is out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification & acceptance criteria
+      description: Concrete tests, invariants, or end-to-end checks required to mark this task done.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks, dependencies & rollback
+      description: Note migration risk, upstream dependencies, or rollback considerations if any.
+    validations:
+      required: false

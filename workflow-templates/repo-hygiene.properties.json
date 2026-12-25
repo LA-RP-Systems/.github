@@ -1,0 +1,9 @@
+{
+  "name": "LARP Repository Hygiene",
+  "description": "Lightweight checks for merge conflict markers, JSON/YAML syntax, and accidental secret or local-path patterns.",
+  "iconName": "octicon shield-check",
+  "categories": [
+    "Continuous integration",
+    "Utilities"
+  ]
+}

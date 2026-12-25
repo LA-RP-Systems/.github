@@ -1,0 +1,154 @@
+name: Public Hygiene & Asset Integrity
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    name: Validate public boundaries, schemas & assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check git whitespace and conflict markers
+        run: |
+          git diff --check HEAD~1 HEAD 2>/dev/null || true
+          python3 - <<'EOF'
+          from pathlib import Path
+          import sys
+
+          bad = []
+          for p in Path(".").rglob("*"):
+              if ".git" in p.parts or not p.is_file():
+                  continue
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for line in text.splitlines():
+                  if line.startswith("<" * 7) or line.startswith(">" * 7) or line == "=" * 7:
+                      bad.append(str(p))
+                      break
+          if bad:
+              print("Conflict markers found:", bad)
+              sys.exit(1)
+          print("No conflict markers found.")
+          EOF
+
+      - name: Validate YAML, JSON, SVGs, links, and public boundary hygiene
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import hashlib
+          import json
+          import re
+          import subprocess
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          import yaml
+
+          errors = []
+          tracked = [
+              Path(line)
+              for line in subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+              if line.strip()
+          ]
+
+          # 1. Validate JSON files
+          for rel in tracked:
+              if rel.suffix == ".json":
+                  try:
+                      data = json.loads(rel.read_text(encoding="utf-8"))
+                      if rel.parts[0] == "workflow-templates" and rel.name.endswith(".properties.json"):
+                          for req in ("name", "description"):
+                              if not data.get(req):
+                                  errors.append(f"{rel}: missing required key {req!r}")
+                          for pattern in data.get("filePatterns", []):
+                              re.compile(pattern)
+                          yml_pair = rel.with_name(rel.name.replace(".properties.json", ".yml"))
+                          if not yml_pair.exists():
+                              errors.append(f"{rel}: missing paired workflow {yml_pair}")
+                  except Exception as exc:
+                      errors.append(f"{rel}: invalid JSON ({exc})")
+
+          # 2. Validate YAML files
+          for rel in tracked:
+              if rel.suffix in (".yml", ".yaml"):
+                  try:
+                      parsed = yaml.safe_load(rel.read_text(encoding="utf-8"))
+                      if not isinstance(parsed, dict):
+                          errors.append(f"{rel}: YAML root must be a mapping")
+                  except Exception as exc:
+                      errors.append(f"{rel}: invalid YAML ({exc})")
+
+          # 3. Validate SVG assets and verify SHA-256 against AGENTS.md
+          agents_text = Path("AGENTS.md").read_text(encoding="utf-8")
+          for rel in tracked:
+              if rel.suffix == ".svg":
+                  raw = rel.read_bytes()
+                  digest = hashlib.sha256(raw).hexdigest()
+                  try:
+                      tree = ET.fromstring(raw)
+                      if not tree.tag.endswith("svg"):
+                          errors.append(f"{rel}: root tag is not <svg>")
+                      lowered = raw.decode("utf-8").lower()
+                      if "<script" in lowered or "javascript:" in lowered:
+                          errors.append(f"{rel}: prohibited script content in SVG")
+                  except Exception as exc:
+                      errors.append(f"{rel}: invalid XML/SVG ({exc})")
+                  if rel.parts[:2] == ("profile", "assets") and digest not in agents_text:
+                      errors.append(f"{rel}: SHA-256 {digest} not recorded in AGENTS.md")
+
+          # 4. Validate relative links and image paths in Markdown files
+          md_link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          html_src_re = re.compile(r'(?:src|srcset)="([^"]+)"')
+          for rel in tracked:
+              if rel.suffix == ".md":
+                  text = rel.read_text(encoding="utf-8")
+                  targets = md_link_re.findall(text) + html_src_re.findall(text)
+                  for target in targets:
+                      clean = target.strip().split("#", 1)[0].split("?", 1)[0]
+                      if not clean or clean.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      resolved = (rel.parent / clean).resolve()
+                      if not resolved.exists():
+                          errors.append(f"{rel}: broken relative reference {target!r}")
+
+          # 5. Public-boundary leakage patterns (skip self-check workflow file)
+          self_workflow = Path(".github/workflows/public-hygiene.yml")
+          leak_patterns = [
+              ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
+              ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b")),
+              ("aws_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+              ("local_unix_path", re.compile(r"(?:/home|/Users|/srv|/root)/[A-Za-z0-9._-]+")),
+              ("local_win_path", re.compile(r"C:\\Users\\[A-Za-z0-9._-]+")),
+              ("private_ip", re.compile(r"\b(?:192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)\b")),
+          ]
+          for rel in tracked:
+              if rel == self_workflow:
+                  continue
+              try:
+                  text = rel.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for label, pat in leak_patterns:
+                  m = pat.search(text)
+                  if m:
+                      errors.append(f"{rel}: matched prohibited pattern {label} ({m.group(0)!r})")
+
+          if errors:
+              print("HYGIENE CHECK FAILED:")
+              for err in errors:
+                  print(" -", err)
+              sys.exit(1)
+
+          print(f"All hygiene checks passed across {len(tracked)} tracked files.")
+          EOF

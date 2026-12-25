@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a reproducible correctness bug, regression, or unexpected failure.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary & impact
+      description: Describe what broke and what system, workflow, or calculation is affected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Minimal deterministic steps or command to reproduce the issue.
+      placeholder: |
+        1. Checkout commit ...
+        2. Run command ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_vs_observed
+    attributes:
+      label: Expected vs. observed behavior
+      description: State exact expected values/states vs. what actually occurred (including units where relevant).
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Commit / version / environment
+      description: Git commit SHA, runtime version, or OS relevant to reproduction.
+      placeholder: e.g. commit abc1234, Python 3.12, Linux x86_64
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or traceback
+      description: Paste relevant output with all secrets, tokens, and private paths removed.
+      render: text
+    validations:
+      required: false

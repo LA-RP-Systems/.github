@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/LA-RP-Systems/.github/blob/main/SECURITY.md
+    about: Do not open public issues for security vulnerabilities or exposed credentials. Follow our security policy instead.

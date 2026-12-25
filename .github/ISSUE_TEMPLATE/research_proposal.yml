@@ -1,0 +1,53 @@
+name: Research Proposal
+description: Propose a quantitative research question, hypothesis, cost model, and falsification plan.
+labels: ["research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Frame proposals around falsifiable hypotheses, traceable data, and net-of-cost economics.
+  - type: input
+    id: question
+    attributes:
+      label: Research question
+      description: What specific market mechanic or relationship is being investigated?
+      placeholder: e.g. How do cross-venue funding spreads behave around settlement under realistic fee and slippage bounds?
+    validations:
+      required: true
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: State the testable claim, expected mechanism, and time horizon.
+    validations:
+      required: true
+  - type: textarea
+    id: data_provenance
+    attributes:
+      label: Market structure, data & provenance
+      description: Specify venues/instruments (if appropriate for this repo's visibility), sampling cadence, dataset versions, and known data gaps.
+    validations:
+      required: true
+  - type: textarea
+    id: costs_and_constraints
+    attributes:
+      label: Realistic costs, constraints & risks
+      description: Account for fees, slippage, basis, funding variability, margin, latency, and venue/operational limits.
+    validations:
+      required: true
+  - type: textarea
+    id: falsification
+    attributes:
+      label: Methodology & falsification criteria
+      description: Define evaluation metrics, units, out-of-sample protocol, and the exact condition that disproves the hypothesis.
+    validations:
+      required: true
+  - type: checkboxes
+    id: discipline
+    attributes:
+      label: Research discipline
+      options:
+        - label: Expected vs. realized and gross vs. net metrics will be reported separately
+          required: true
+        - label: Analysis will be reproducible from versioned inputs and code
+          required: true

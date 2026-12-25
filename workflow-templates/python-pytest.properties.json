@@ -1,0 +1,14 @@
+{
+  "name": "LARP Python Test Suite",
+  "description": "Run Python unit and integration tests with pytest on pull requests and pushes to the default branch.",
+  "iconName": "octicon terminal",
+  "categories": [
+    "Python",
+    "Continuous integration"
+  ],
+  "filePatterns": [
+    "pyproject\\.toml$",
+    "pytest\\.ini$",
+    "requirements.*\\.txt$"
+  ]
+}
